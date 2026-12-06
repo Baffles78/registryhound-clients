@@ -11,14 +11,19 @@ from registryhound import RegistryHound  # noqa: E402
 BASE = "https://registryhound.com"
 UA = {"User-Agent": "registryhound-dataset-builder/0.1"}
 PACE = 0.6  # seconds between requests
-# Registries that can hold private individuals (sole owners, clinicians, trademark owners) stay out of the sample.
-EXCLUDE = {"cms", "faa", "trademarks", "oig"}
+# Registries whose records can name private individuals (clinicians, aircraft and trademark owners, excluded or sanctioned persons) stay out.
+EXCLUDE = {"cms", "faa", "trademarks", "oig", "ofac"}
 
 
-def get(url):
-    time.sleep(PACE)
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
-        return r.read().decode("utf-8")
+def get(url, tries=4):
+    for i in range(tries):
+        time.sleep(PACE * (1 + 10 * i))  # back off on 5xx/429 (deploys, Cloudflare limits)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                return r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            if i == tries - 1 or e.code < 429:
+                raise
 
 
 def main(out, per_market=20):
