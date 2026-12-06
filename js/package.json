@@ -1,0 +1,18 @@
+{
+  "name": "registryhound",
+  "version": "0.1.0",
+  "description": "Zero-dependency client for RegistryHound: US federal public registries (FMCSA, FAA, SEC, NPI, OFAC, FDIC and more) with change detection",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "files": ["index.js", "index.d.ts", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test.mjs" },
+  "keywords": ["registryhound", "fmcsa", "usdot", "faa", "sec", "edgar", "npi", "ofac", "fdic", "public-records", "registry", "x402"],
+  "homepage": "https://registryhound.com/docs",
+  "repository": { "type": "git", "url": "git+https://github.com/Baffles78/registryhound-clients.git", "directory": "js" },
+  "bugs": "https://github.com/Baffles78/registryhound-clients/issues",
+  "license": "MIT",
+  "author": "Opimus LLC"
+}

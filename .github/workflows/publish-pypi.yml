@@ -1,0 +1,18 @@
+# Publishes python/ to PyPI with Trusted Publishing (no token). One-time setup on pypi.org:
+# add a pending publisher: project "registryhound", owner Baffles78, repo registryhound-clients,
+# workflow publish-pypi.yml, environment pypi. Then run this workflow from the Actions tab.
+name: publish-pypi
+on: workflow_dispatch
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions: { id-token: write, contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: PYTHONPATH=. python tests/test_client.py && python -m pip install build && python -m build
+        working-directory: python
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with: { packages-dir: python/dist }
