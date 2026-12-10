@@ -1,4 +1,5 @@
 import io, json, unittest, urllib.error
+from pathlib import Path
 from registryhound import RegistryHound, RegistryHoundError
 
 
@@ -33,6 +34,30 @@ class ClientTest(unittest.TestCase):
             RegistryHound(opener=Fake(402, {"error": "payment_required"})).triggers("fmcsa")
         self.assertEqual(cm.exception.status, 402)
         self.assertEqual(cm.exception.body["error"], "payment_required")
+
+
+    def test_webhook_helpers_send_key_and_preserve_plan_rejection(self):
+        fixture = Path(__file__).resolve().parents[2] / "tests" / "webhook-contract.json"
+        f = json.loads(fixture.read_text(encoding="utf-8"))
+        denied = f["createDenied"]
+        listed = Fake(body=f["listResponse"])
+        rejected = Fake(denied["status"], denied["body"])
+        clients = [RegistryHound(api_key=f["apiKey"], base_url=f["baseUrl"], opener=transport)
+                   for transport in (listed, rejected)]
+        self.assertEqual(clients[0].list_webhooks(f["market"]), f["listResponse"])
+        with self.assertRaises(RegistryHoundError) as cm:
+            clients[1].create_webhook(f["market"], f["createBody"])
+        self.assertEqual(cm.exception.status, denied["status"])
+        self.assertEqual(cm.exception.body, denied["body"])
+        for transport, method in ((listed, "GET"), (rejected, "POST")):
+            self.assertEqual(len(transport.calls), 1)
+            req = transport.calls[0]
+            self.assertEqual(req.full_url, f["baseUrl"] + f["path"])
+            self.assertEqual(req.get_method(), method)
+            self.assertEqual(req.get_header("X-api-key"), f["apiKey"])
+            self.assertIsNone(req.get_header("Payment-signature"))
+        self.assertEqual(rejected.calls[0].get_header("Content-type"), "application/json")
+        self.assertEqual(json.loads(rejected.calls[0].data), f["createBody"])
 
 
 if __name__ == "__main__":

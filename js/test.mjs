@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RegistryHound, RegistryHoundError } from './index.js';
@@ -26,4 +27,24 @@ test('paid endpoints send x-api-key, arrays join with commas, errors carry statu
   assert.equal(m.calls[0].init.headers['x-api-key'], 'k');
   const bad = new RegistryHound({ fetch: mock(402, { error: 'payment_required' }).fetch });
   await assert.rejects(bad.triggers('fmcsa'), e => e instanceof RegistryHoundError && e.status === 402 && e.body.error === 'payment_required');
+});
+
+test('webhook helpers send an API key and preserve a plan rejection', async () => {
+  const f = JSON.parse(readFileSync(new URL('../tests/webhook-contract.json', import.meta.url), 'utf8'));
+  const list = mock(200, f.listResponse);
+  const denied = mock(f.createDenied.status, f.createDenied.body);
+  const client = transport => new RegistryHound({ apiKey: f.apiKey, baseUrl: f.baseUrl, fetch: transport.fetch });
+  assert.deepEqual(await client(list).listWebhooks(f.market), f.listResponse);
+  await assert.rejects(client(denied).createWebhook(f.market, f.createBody), e =>
+    e instanceof RegistryHoundError && e.status === f.createDenied.status && e.body.error === f.createDenied.body.error);
+  for (const [transport, method] of [[list, 'GET'], [denied, 'POST']]) {
+    assert.equal(transport.calls.length, 1);
+    const [call] = transport.calls;
+    assert.equal(call.url, f.baseUrl + f.path);
+    assert.equal(call.init.method, method);
+    assert.equal(call.init.headers['x-api-key'], f.apiKey);
+    assert.equal(Object.hasOwn(call.init.headers, 'payment-signature'), false);
+  }
+  assert.equal(denied.calls[0].init.headers['content-type'], 'application/json');
+  assert.deepEqual(JSON.parse(denied.calls[0].init.body), f.createBody);
 });
