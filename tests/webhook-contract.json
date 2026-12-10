@@ -1,0 +1,9 @@
+{
+  "baseUrl": "https://registryhound.test",
+  "market": "fmcsa",
+  "path": "/api/v1/fmcsa/webhooks",
+  "apiKey": "fixture-key-not-a-credential",
+  "createBody": {"url": "https://receiver.test/webhooks", "types": ["new_filing"]},
+  "listResponse": {"data": []},
+  "createDenied": {"status": 403, "body": {"error": "webhooks_require_full_plan"}}
+}
